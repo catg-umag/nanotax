@@ -75,13 +75,11 @@ params {
     email: String?
     email_on_fail: String?
     plaintext_email: Boolean = false
-    monochrome_logs: Boolean = false
     help: Boolean = false
     help_full: Boolean = false
     show_hidden: Boolean = false
     version: Boolean = false
-    // Off: the schema check flags reference_catalog, which is internal config. Ranges are checked in validateInput.
-    validate_params: Boolean = false
+    validate_params: Boolean = true
 }
 
 /*
@@ -96,7 +94,6 @@ workflow {
     PIPELINE_INITIALISATION(
         params.version,
         params.validate_params,
-        params.monochrome_logs,
         args,
         params.outdir,
         params.input,
@@ -124,7 +121,6 @@ workflow {
         params.multiqc_config,
         params.multiqc_logo,
         params.multiqc_methods_description,
-        params.outdir,
     )
 
     PIPELINE_COMPLETION(

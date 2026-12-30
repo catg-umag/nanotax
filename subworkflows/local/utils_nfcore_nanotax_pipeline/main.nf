@@ -26,7 +26,6 @@ workflow PIPELINE_INITIALISATION {
     take:
     version // boolean: Display version and exit
     validate_params // boolean: Validate parameters against the schema at runtime
-    monochrome_logs // boolean: Do not use coloured log outputs
     nextflow_cli_args //   array: List of positional nextflow CLI args
     outdir //  string: The output directory where the results will be saved
     input //    path: Path to input samplesheet
@@ -81,20 +80,20 @@ workflow PIPELINE_INITIALISATION {
 
     validateInput(sample_rows, marker_geometry, metadata_rows, plan_rows)
 
-    def barcoded = sample_rows.every { it.barcode }
-    def assignments = plan_rows.collect { it.assignment }.unique()
+    def barcoded = sample_rows.every { row -> row.barcode }
+    def assignments = plan_rows.collect { row -> row.assignment }.unique()
 
     log.info(
         "Resolved ${sample_rows.size()} sample-marker-run row(s) over " +
-        "${sample_rows.collect { it.meta.marker }.unique().size()} marker(s) into " +
+        "${sample_rows.collect { row -> row.meta.marker }.unique().size()} marker(s) into " +
         "${assignments.size()} assignment(s): ${assignments.join(', ')}"
     )
 
     // Plan rows for unused markers are dropped after validation, which reports them
-    def used_markers = sample_rows.collect { it.meta.marker }.unique()
-    def ch_reads = channel.fromList(barcoded ? [] : sample_rows.collect { [it.meta, it.fastq] })
-    def ch_barcodes = channel.fromList(barcoded ? sample_rows.collect { [it.meta, it.barcode] } : [])
-    def ch_plan = channel.fromList(plan_rows.findAll { it.marker in used_markers })
+    def used_markers = sample_rows.collect { row -> row.meta.marker }.unique()
+    def ch_reads = channel.fromList(barcoded ? [] : sample_rows.collect { row -> [row.meta, row.fastq] })
+    def ch_barcodes = channel.fromList(barcoded ? sample_rows.collect { row -> [row.meta, row.barcode] } : [])
+    def ch_plan = channel.fromList(plan_rows.findAll { row -> row.marker in used_markers })
     def ch_metadata = channel.value(metadata_rows)
     def ch_markers = channel.value(marker_geometry)
 
@@ -122,7 +121,7 @@ workflow PIPELINE_COMPLETION {
     multiqc_report //  string: Path to MultiQC report
 
     main:
-    def summary_params = paramsSummaryMap(workflow, parameters_schema: "nextflow_schema.json")
+    def summary_params = paramsSummaryMap(parameters_schema: "nextflow_schema.json")
     def multiqc_reports = multiqc_report.toList()
 
     //
@@ -244,16 +243,16 @@ def readPlan(references_csv, markers) {
 //
 def validateInput(samples, markers, metadata, plan) {
     def errors = []
-    def used_markers = samples.collect { it.meta.marker }.unique()
+    def used_markers = samples.collect { row -> row.meta.marker }.unique()
 
     // -- Reads --
-    samples.findAll { !it.fastq && !it.barcode }.each { row ->
+    samples.findAll { row -> !row.fastq && !row.barcode }.each { row ->
         errors << "Line ${row.line} of the samplesheet gives neither a fastq nor a barcode."
     }
-    samples.findAll { it.fastq && it.barcode }.each { row ->
+    samples.findAll { row -> row.fastq && row.barcode }.each { row ->
         errors << "Line ${row.line} of the samplesheet gives both a fastq and a barcode; give one."
     }
-    samples.findAll { it.fastq && !it.fastq.exists() }.each { row ->
+    samples.findAll { row -> row.fastq && !row.fastq.exists() }.each { row ->
         errors << "Line ${row.line}: reads not found at '${row.fastq}'. A relative path is looked for next to the samplesheet first, then in the launch directory."
     }
 
@@ -267,34 +266,26 @@ def validateInput(samples, markers, metadata, plan) {
     }
 
     // -- Identities --
-    def duplicate_ids = samples.collect { it.meta.id }.countBy { it }.findAll { _id, n -> n > 1 }
+    def duplicate_ids = samples.collect { row -> row.meta.id }.countBy { value -> value }.findAll { _id, n -> n > 1 }
     duplicate_ids.each { id, _n ->
         errors << "Two samplesheet rows derive the same identity '${id}'. Sample, marker and run are joined with '_', so they cannot themselves contain one where that would collide."
     }
-    def duplicate_barcodes = samples.findAll { it.barcode }.collect { it.barcode }.countBy { it }.findAll { _b, n -> n > 1 }
+    def duplicate_barcodes = samples.findAll { row -> row.barcode }.collect { row -> row.barcode }.countBy { value -> value }.findAll { _b, n -> n > 1 }
     duplicate_barcodes.each { barcode, n ->
         errors << "Barcode '${barcode}' is claimed by ${n} samplesheet rows; each barcode holds the reads of one library."
     }
 
     // -- Runs. Read from the header: a run column blank in every row is an error --
-    def with_run = samples.count { it.meta.run }
+    def with_run = samples.count { row -> row.meta.run }
     // Spreadsheets may add a byte-order mark or quotes
-    def header = file(params.input).withReader { it.readLine() }.replace('\uFEFF', '')
+    def header = file(params.input).withReader { reader -> reader.readLine() }.replace('\uFEFF', '')
     def has_run_column = 'run' in header.split(',')*.trim()*.replaceAll(/^"|"$/, '')
     if (has_run_column && with_run < samples.size()) {
         errors << "The 'run' column is filled in ${with_run} of ${samples.size()} samplesheet rows. Fill it in every row or drop the column."
     }
 
-    // -- Read counts and quality floors --
-    ['min_reads', 'subsample_reads', 'dorado_qscore_filter'].findAll { params[it] < 0 }.each {
-        errors << "--${it} is ${params[it]}; it cannot be negative."
-    }
-    ['mmseqs2_min_identity', 'mmseqs2_min_coverage', 'mmseqs2_bitscore_margin', 'mmseqs2_species_margin'].findAll { params[it] < 0 || params[it] > 1 }.each {
-        errors << "--${it} is ${params[it]}; it is a fraction between 0 and 1."
-    }
-
     // -- Basecalling --
-    def barcoded = samples.count { it.barcode }
+    def barcoded = samples.count { row -> row.barcode }
     if (barcoded > 0 && barcoded < samples.size()) {
         errors << "The samplesheet mixes ${barcoded} barcode rows with ${samples.size() - barcoded} fastq rows. Basecalling reads one POD5 directory, so a run is either all barcodes or all fastq."
     }
@@ -309,19 +300,19 @@ def validateInput(samples, markers, metadata, plan) {
     }
 
     // -- Assignment plan against the catalog and the markers --
-    plan.findAll { !it.gene }.each { row ->
+    plan.findAll { row -> !row.gene }.each { row ->
         def known = params.reference_catalog[row.assigner]?.keySet()?.join(', ')
         errors << "Assignment '${row.assignment}' names preset '${row.preset}', which the catalog does not define for ${row.assigner}. Known presets: ${known ?: 'none'}."
     }
-    plan.findAll { it.gene }.groupBy { it.assignment }.each { name, rows ->
-        if (!rows.any { it.marker in used_markers }) {
+    plan.findAll { row -> row.gene }.groupBy { row -> row.assignment }.each { name, rows ->
+        if (!rows.any { row -> row.marker in used_markers }) {
             errors << "Assignment '${name}' targets the ${rows[0].gene} gene, which no marker in the samplesheet uses."
         }
     }
-    plan.findAll { it.path && !it.path.exists() }.unique { it.assignment }.each { row ->
+    plan.findAll { row -> row.path && !row.path.exists() }.unique { row -> row.assignment }.each { row ->
         errors << "Assignment '${row.assignment}' points at '${row.path}', which does not exist. A relative path is looked for next to the references sheet first, then in the launch directory."
     }
-    def served = plan.findAll { it.gene }.collect { it.marker }.unique()
+    def served = plan.findAll { row -> row.gene }.collect { row -> row.marker }.unique()
     def unserved = used_markers.intersect(markers.keySet()) - served
     if (unserved) {
         errors << "No assignment covers marker(s) ${unserved.join(', ')}. Add a plan row whose preset serves the gene they target."
@@ -340,7 +331,7 @@ def validateInput(samples, markers, metadata, plan) {
         if (!('sample' in columns)) {
             errors << "The metadata sheet has no 'sample' column."
         }
-        def duplicate_samples = metadata.collect { it.sample }.countBy { it }.findAll { _s, n -> n > 1 }
+        def duplicate_samples = metadata.collect { row -> row.sample }.countBy { value -> value }.findAll { _s, n -> n > 1 }
         duplicate_samples.each { sample, n ->
             errors << "Sample '${sample}' has ${n} metadata rows. A specimen is described once, so that two markers cannot give it contradictory attributes."
         }
@@ -348,7 +339,7 @@ def validateInput(samples, markers, metadata, plan) {
         if (missing_factors) {
             errors << "--comparison_factors names columns absent from the metadata sheet: ${missing_factors.join(', ')}. It has: ${columns.join(', ')}."
         }
-        if (factors && !samples.collect { it.meta.sample }.intersect(metadata.collect { it.sample })) {
+        if (factors && !samples.collect { row -> row.meta.sample }.intersect(metadata.collect { row -> row.sample })) {
             errors << "No samplesheet sample has a metadata row, so there is nothing to compare by ${factors.join(', ')}. Check that both sheets spell the sample names the same way."
         }
     }
@@ -360,17 +351,17 @@ def validateInput(samples, markers, metadata, plan) {
     }
 
     if (errors) {
-        error("Input validation failed:\n" + errors.collect { "  - ${it}" }.join('\n'))
+        error("Input validation failed:\n" + errors.collect { message -> "  - ${message}" }.join('\n'))
     }
 
     // -- Things worth saying but not worth failing over --
     if (metadata) {
-        def described = metadata.collect { it.sample }
-        def undescribed = samples.collect { it.meta.sample }.unique() - described
+        def described = metadata.collect { row -> row.sample }
+        def undescribed = samples.collect { row -> row.meta.sample }.unique() - described
         if (undescribed) {
             log.warn("${undescribed.size()} sample(s) have no metadata row and will sit out the grouped analyses: ${undescribed.join(', ')}")
         }
-        def unsequenced = described - samples.collect { it.meta.sample }.unique()
+        def unsequenced = described - samples.collect { row -> row.meta.sample }.unique()
         if (unsequenced) {
             log.warn("${unsequenced.size()} metadata row(s) name samples absent from the samplesheet: ${unsequenced.join(', ')}")
         }

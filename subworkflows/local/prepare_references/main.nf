@@ -67,8 +67,8 @@ workflow PREPARE_REFERENCES {
             db: [meta, db]
         }
 
-    BLASTDBCMD_EXTRACT_FASTA(ch_blastdbcmd.entry, ch_blastdbcmd.db)
-    BLASTDBCMD_EXTRACT_TAXMAPPING(ch_blastdbcmd.entry, ch_blastdbcmd.db)
+    BLASTDBCMD_EXTRACT_FASTA(ch_blastdbcmd.entry, ch_blastdbcmd.db, [])
+    BLASTDBCMD_EXTRACT_TAXMAPPING(ch_blastdbcmd.entry, ch_blastdbcmd.db, [])
 
     // NCBI's only version is the last-updated date. A non-JSON file (stub, error page) means unknown.
     def ch_blastdb_version = BLASTDB_METADATA.out.downloaded_file.map { meta, metadata ->

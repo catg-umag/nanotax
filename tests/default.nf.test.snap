@@ -15,7 +15,7 @@
                     "nanoq": "0.10.0"
                 },
                 "REFERENCE_UNTAR": {
-                    "untar": 1.35
+                    "untar": "1.35"
                 },
                 "SEQKIT_STATS": {
                     "seqkit": "2.13.0"
@@ -103,7 +103,7 @@
                 "P4_16S-V1V9_raw.stats:md5,ee42108d94b07b08ee62afce4a23074c"
             ]
         ],
-        "timestamp": "2026-12-12T14:17:05.541415101",
+        "timestamp": "2026-12-30T19:40:46.42185973",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.8"

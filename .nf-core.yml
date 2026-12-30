@@ -1,32 +1,21 @@
 lint:
   files_exist:
-    - conf/igenomes.config
-    - conf/igenomes_ignored.config
-    - conf/igenomes.config
-    - conf/igenomes_ignored.config
     - CODE_OF_CONDUCT.md
     - assets/nf-core-nanotax_logo_light.png
     - docs/images/nf-core-nanotax_logo_light.png
     - docs/images/nf-core-nanotax_logo_dark.png
-    - .github/ISSUE_TEMPLATE/config.yml
     - .github/workflows/awstest.yml
     - .github/workflows/awsfulltest.yml
+    - conf/igenomes.config
+    - conf/igenomes_ignored.config
   files_unchanged:
-    - .gitignore
     # Lint renders the template with git's init.defaultBranch, which CI runners lack (master vs main)
     - .github/PULL_REQUEST_TEMPLATE.md
-    - CODE_OF_CONDUCT.md
-    - assets/nf-core-nanotax_logo_light.png
-    - docs/images/nf-core-nanotax_logo_light.png
-    - docs/images/nf-core-nanotax_logo_dark.png
-    - .github/ISSUE_TEMPLATE/bug_report.yml
   multiqc_config:
     - report_comment
   # Parameters are typed in main.nf, which nf-core lint cannot read yet
   schema_params: false
   nextflow_config:
-    - manifest.name
-    - manifest.homePage
     - params.input
     - config_defaults:
         - params.dorado_basecalling_model
@@ -40,10 +29,7 @@ lint:
         - params.mmseqs2_min_coverage
         - params.mmseqs2_bitscore_margin
         - params.mmseqs2_species_margin
-    - validation.help.beforeText
-    - validation.help.afterText
-    - validation.summary.beforeText
-    - validation.summary.afterText
+        - params.validate_params
 nf_core_version: 4.2.2
 repository_type: pipeline
 template:
@@ -56,5 +42,5 @@ template:
   outdir: .
   skip_features:
     - igenomes
-    - gitpod
+    - fastqc
   version: 1.0.0dev

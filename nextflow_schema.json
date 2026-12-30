@@ -225,7 +225,8 @@
                 },
                 "validate_params": {
                     "type": "boolean",
-                    "description": "Re-validate parameters against this schema. Types and defaults are already enforced by the params block in main.nf.",
+                    "description": "Validate parameters against the schema at runtime.",
+                    "default": true,
                     "fa_icon": "fas fa-check-square",
                     "hidden": true
                 },
