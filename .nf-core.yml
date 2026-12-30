@@ -39,6 +39,7 @@ lint:
         - params.mmseqs2_min_identity
         - params.mmseqs2_min_coverage
         - params.mmseqs2_bitscore_margin
+        - params.mmseqs2_species_margin
     - validation.help.beforeText
     - validation.help.afterText
     - validation.summary.beforeText

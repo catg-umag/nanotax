@@ -13,6 +13,7 @@ process STANDARDISE_MMSEQS2 {
     path metadata
     val min_identity
     val bitscore_margin
+    val species_margin
 
     output:
     tuple val(meta), path("${meta.assignment}"), emit: assignment
@@ -37,6 +38,7 @@ process STANDARDISE_MMSEQS2 {
         --pipeline-version '${workflow.manifest.version}' \\
         --min-identity ${min_identity} \\
         --bitscore-margin ${bitscore_margin} \\
+        --species-margin ${species_margin} \\
         --outdir '${meta.assignment}'
     """
 

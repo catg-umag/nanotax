@@ -37,7 +37,7 @@ params {
     // Reads after quality control below which a sample is excluded
     min_reads: Integer = 5000
 
-    // Measured on nanopore 16S: 0.85 resolves more reads to species than 0.80
+    // Identity an alignment must reach to be considered
     mmseqs2_min_identity: Float = 0.85
 
     // Share of the read an alignment must span; a short high-identity hit says little
@@ -45,6 +45,9 @@ params {
 
     // How far below a read's best bitscore a hit still enters its common ancestor
     mmseqs2_bitscore_margin: Float = 0.01
+
+    // A species call also needs every hit within this margin to agree
+    mmseqs2_species_margin: Float = 0.015
 
     // Amplicon geometry: marker, gene, min_length, max_length, min_qscore
     markers: Path = "${projectDir}/assets/markers.csv"
@@ -117,6 +120,7 @@ workflow {
         params.taxon_groups,
         params.mmseqs2_min_identity,
         params.mmseqs2_bitscore_margin,
+        params.mmseqs2_species_margin,
         params.multiqc_config,
         params.multiqc_logo,
         params.multiqc_methods_description,

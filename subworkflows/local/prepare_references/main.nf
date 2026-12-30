@@ -58,7 +58,7 @@ workflow PREPARE_REFERENCES {
 
     BLAST_UPDATEBLASTDB(ch_to_build.mmseqs_ncbi.map { meta -> [meta, meta.source.find { s -> s.startsWith('blastdb://') } - 'blastdb://'] })
 
-    // Joined on meta.id before splitting, so two references never pair each other's parts (ADR 0007)
+    // Joined on meta.id before splitting, so two references never pair each other's parts
     def ch_blastdbcmd = ch_to_build.mmseqs_ncbi
         .map { meta -> [meta.id, meta] }
         .join(BLAST_UPDATEBLASTDB.out.db.map { meta, db -> [meta.id, db] })
@@ -70,7 +70,7 @@ workflow PREPARE_REFERENCES {
     BLASTDBCMD_EXTRACT_FASTA(ch_blastdbcmd.entry, ch_blastdbcmd.db)
     BLASTDBCMD_EXTRACT_TAXMAPPING(ch_blastdbcmd.entry, ch_blastdbcmd.db)
 
-    // NCBI's only version is the last-updated date (ADR 0004). A non-JSON file (stub, error page) means unknown.
+    // NCBI's only version is the last-updated date. A non-JSON file (stub, error page) means unknown.
     def ch_blastdb_version = BLASTDB_METADATA.out.downloaded_file.map { meta, metadata ->
         def text = metadata.text.trim()
         def recorded = text.startsWith('{')
@@ -79,7 +79,7 @@ workflow PREPARE_REFERENCES {
         [meta.id, recorded ? "last-updated ${recorded}" : 'no version published by NCBI']
     }
 
-    // Groups are merged into the taxonomy before any tool reads it (ADR 0001)
+    // Groups are merged into the taxonomy before any tool reads it
     INJECT_TAXON_GROUPS(TAXDUMP_UNTAR.out.untar, taxon_groups)
 
     def ch_taxonomy = INJECT_TAXON_GROUPS.out.taxdump
@@ -120,7 +120,7 @@ workflow PREPARE_REFERENCES {
             [meta + [group_ids: group_ids, scheme: schemeOf(meta)], db, version]
         }
 
-    // Prebuilt databases carry no groups of ours (ADR 0001)
+    // Prebuilt databases carry no groups of ours
     def ch_built = ch_built_ncbi
         .mix(
             EMU_UNTAR.out.untar.map { meta, db -> [meta + [group_ids: [:]], db, 'unversioned upstream release'] },
@@ -150,7 +150,7 @@ workflow PREPARE_REFERENCES {
     emit:
     references = ch_per_assignment
 
-    // Per reference: built, cached or given by path, and at which version (ADR 0004)
+    // Per reference: built, cached or given by path, and at which version
     provenance = ch_per_assignment.map { row, _db, _manifest, _lineages ->
         [
             row.assignment,

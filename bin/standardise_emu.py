@@ -12,7 +12,7 @@ from assignment_tables import (
     write_assignment,
 )
 
-# EMU's rows for mass it did not attribute to a taxon; counted as unassigned
+# EMU's rows for mass it did not attribute to a taxon, counted as unassigned
 NOT_PLACED = {"unmapped", "mapped_unclassified", "mapped_filtered"}
 
 
@@ -54,7 +54,7 @@ def main():
 
 
 def read_report(path, ladder):
-    """EMU's report rows for taxa; unplaced rows are skipped as the writer derives unassigned from depth."""
+    """EMU's report rows for taxa. Unplaced rows are skipped as the writer derives unassigned from depth."""
     with path.open(newline="") as handle:
         reader = csv.DictReader(handle, delimiter="\t")
         columns = reader.fieldnames or []
@@ -71,7 +71,9 @@ def read_report(path, ladder):
 
 
 def lineage_rows(lineage, ladder, native):
-    """Rank rows for a lineage; ids are the database's, else the path (a bare name conflates same-named genera)."""
+    """Rank rows for a lineage.
+    IDS are the database's, else the path (a bare name conflates same-named genera).
+    """
     names = trim(field.strip() for field in lineage.split(";"))
     if len(names) > len(ladder):
         raise SystemExit(

@@ -78,11 +78,11 @@
                 "coverage.tsv:md5,ffb052ad8ecae7d22fb053a002203b94",
                 "samples.tsv:md5,50e0464f423ba7f6bc39bef340ce68c6",
                 "taxonomy.tsv:md5,5b547b7e5d9cd4069315ba663f529481",
-                "abundance.tsv:md5,be9a08f6ba2c9a058a6b94de38a50fdc",
+                "abundance.tsv:md5,9577c678046e7402d7a9fd79a1757ee6",
                 "assignment.json:md5,2cf9067625c8b999202fe4214aad73b6",
-                "coverage.tsv:md5,970965c0012cbc10c4a44224ae65ff6f",
+                "coverage.tsv:md5,1352ad3222e4cb0466213fce982db2cb",
                 "samples.tsv:md5,50e0464f423ba7f6bc39bef340ce68c6",
-                "taxonomy.tsv:md5,c6f5290c1b45621e03fd6e218471d90b",
+                "taxonomy.tsv:md5,61322b797b9705a244b660c2cf373efa",
                 "references.tsv:md5,52fde7ef4009b76b622b3f4db2a91574",
                 "depth.tsv:md5,c6bd6c92e823e129df5db8446e8680dc",
                 "P1_16S-V1V9_filtered.fastq.gz:md5,f37ffbf0f55d25bab31eedb68df3c63e",
@@ -103,7 +103,7 @@
                 "P4_16S-V1V9_raw.stats:md5,ee42108d94b07b08ee62afce4a23074c"
             ]
         ],
-        "timestamp": "2026-12-11T14:49:53.066885812",
+        "timestamp": "2026-12-12T14:17:05.541415101",
         "meta": {
             "nf-test": "0.9.5",
             "nextflow": "26.10.8"

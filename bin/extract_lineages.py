@@ -21,13 +21,14 @@ def main():
         writer = csv.writer(handle, delimiter="\t", lineterminator="\n")
         writer.writerow(["taxon_id", "parent_id", "rank", "taxon"])
         for taxid in sorted(keep):
-            writer.writerow(
-                [taxid, parents[taxid], ranks[taxid], names.get(taxid, f"taxon {taxid}")]
-            )
+            writer.writerow([taxid, parents[taxid], ranks[taxid], names.get(taxid, f"taxon {taxid}")])
         for old, new in sorted(retired.items()):
             writer.writerow([old, new, "no rank", names.get(new, f"taxon {new}")])
 
-    print(f"{len(keep)} taxa reachable from {len(assigned)} the reference assigns, plus {len(retired)} retired identifiers")
+    print(
+        f"{len(keep)} taxa reachable from {len(assigned)} the reference assigns,"
+        " plus {len(retired)} retired identifiers"
+    )
 
 
 def closure(taxids, parents):

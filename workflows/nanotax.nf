@@ -38,6 +38,7 @@ workflow NANOTAX {
     taxon_groups                //    path: the taxon group table
     min_identity                //   float: identity floor for an alignment to be considered
     bitscore_margin             //   float: how far below the best bitscore a hit still counts
+    species_margin              //   float: the wider margin whose hits must agree on a species
     multiqc_config
     multiqc_logo
     multiqc_methods_description
@@ -73,6 +74,7 @@ workflow NANOTAX {
         ch_metadata.map { rows -> rows ? file(params.metadata) : [] },
         min_identity,
         bitscore_margin,
+        species_margin,
     )
 
     ch_multiqc_files = QUALITY_CONTROL.out.reports

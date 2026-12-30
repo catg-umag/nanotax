@@ -3,6 +3,7 @@
 Turn MMseqs2 alignments into the Assignment tables.
 
 A read resolves to the common ancestor of the taxa hit within a margin of its best bitscore.
+A species call also needs the taxa within a wider margin to agree, or the read stays at genus.
 """
 
 import argparse
@@ -32,8 +33,9 @@ def main():
         sample = sample_of(path, ".tsv")
         if sample not in depths:
             raise SystemExit(f"{path} is for '{sample}', which quality control did not report a depth for")
-        for candidates, reads in resolve(path, args.min_identity, args.bitscore_margin).items():
-            counts[taxonomy.feature_of(candidates)][sample] += reads
+        resolved = resolve(path, args.min_identity, args.bitscore_margin, args.species_margin)
+        for (candidates, species_candidates), reads in resolved.items():
+            counts[taxonomy.feature_of(candidates, species_candidates)][sample] += reads
 
     # A candidate set that reached no rank the ladder names is not a Feature; its reads are
     # unassigned, and the shared writer counts them from the sample's depth.
@@ -52,12 +54,16 @@ def main():
     )
 
 
-def resolve(path, min_identity, margin):
+def resolve(path, min_identity, margin, species_margin):
     # Counted per distinct candidate set so the common ancestor is not recomputed per read
     counts = defaultdict(float)
     for _, hits in group_by_read(path, min_identity):
         best = max(bits for bits, _ in hits)
-        counts[frozenset(taxid for bits, taxid in hits if bits >= (1.0 - margin) * best)] += 1.0
+
+        def within(m):
+            return frozenset(taxid for bits, taxid in hits if bits >= (1.0 - m) * best)
+
+        counts[(within(margin), within(species_margin))] += 1.0
     return counts
 
 
@@ -128,12 +134,19 @@ class Taxonomy:
             shared = shared[:length]
         return shared[-1] if shared else None
 
-    def feature_of(self, candidates):
-        """Common ancestor of the candidates at the finest ladder rank; a Taxon Group member reports the group's id."""
-        if candidates not in self._resolved:
-            ancestor = self.common_ancestor(candidates)
-            self._resolved[candidates] = self._nearest_named(ancestor)
-        taxid = self._resolved[candidates]
+    def feature_of(self, candidates, species_candidates):
+        """Common ancestor of the candidates at the finest ladder rank.
+        A Taxon Group member reports the group's id.
+        """
+        key = (candidates, species_candidates)
+        if key not in self._resolved:
+            taxid = self._nearest_named(self.common_ancestor(candidates))
+            # Sibling species references differ by about 1%, and a poor one loses to its neighbour
+            if self.ranks.get(taxid) == "species":
+                if self._nearest_named(self.common_ancestor(species_candidates)) != taxid:
+                    taxid = self._nearest_named(self.lineage(taxid)[-2])
+            self._resolved[key] = taxid
+        taxid = self._resolved[key]
         if taxid is None:
             return UNASSIGNED
         return self.groups.get(str(taxid), str(taxid))
@@ -177,7 +190,9 @@ class Taxonomy:
 
 
 def read_groups(path):
-    """Map a reference's synthetic Taxon Group ids to group ids and members; synthetic ids change on rebuild."""
+    """Map a reference's synthetic Taxon Group ids to group ids and members.
+    Synthetic ids change on rebuild.
+    """
     if not path or not path.exists():
         return {}, {}
     recorded = json.loads(path.read_text()).get("taxon_groups", {})
@@ -205,6 +220,7 @@ def parse_arguments():
     parser.add_argument("--pipeline-version", dest="pipeline_version", default="unknown")
     parser.add_argument("--min-identity", dest="min_identity", type=float, default=0.85)
     parser.add_argument("--bitscore-margin", dest="bitscore_margin", type=float, default=0.01)
+    parser.add_argument("--species-margin", dest="species_margin", type=float, default=0.015)
     parser.add_argument("--outdir", type=Path, required=True)
     parser.set_defaults(assigner="mmseqs2")
     return parser.parse_args()

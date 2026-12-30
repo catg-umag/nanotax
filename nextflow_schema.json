@@ -318,7 +318,7 @@
                     "default": 0.85,
                     "minimum": 0.0,
                     "maximum": 1.0,
-                    "description": "Identity an alignment must reach to be considered. Measured on nanopore 16S: 0.85 resolves more reads to species than 0.80 and leaves fewer stranded at class.",
+                    "description": "Identity an alignment must reach to be considered.",
                     "fa_icon": "fas fa-equals"
                 },
                 "mmseqs2_min_coverage": {
@@ -335,6 +335,14 @@
                     "minimum": 0.0,
                     "maximum": 1.0,
                     "description": "How far below a read's best bitscore a hit still enters its common ancestor. Tighter is finer; 1% is roughly what nanopore error rates make indistinguishable.",
+                    "fa_icon": "fas fa-arrows-left-right-to-line"
+                },
+                "mmseqs2_species_margin": {
+                    "type": "number",
+                    "default": 0.015,
+                    "minimum": 0.0,
+                    "maximum": 1.0,
+                    "description": "A species call also needs every hit within this margin of the best bitscore to be that species, otherwise the read stays at genus.",
                     "fa_icon": "fas fa-arrows-left-right-to-line"
                 }
             }

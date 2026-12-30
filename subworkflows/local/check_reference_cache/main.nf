@@ -1,6 +1,6 @@
 include { UNTAR as REFERENCE_UNTAR } from '../../../modules/nf-core/untar/main'
 
-// Looks up each wanted reference: a path in the sheet first, then --reference_cache (ADR 0004)
+// Looks up each wanted reference: a path in the sheet first, then --reference_cache
 workflow CHECK_REFERENCE_CACHE {
     take:
     ch_wanted       // channel: val(reference meta)
@@ -28,7 +28,7 @@ workflow CHECK_REFERENCE_CACHE {
     missing = ch_checked.missing.map { meta, _existing -> meta }   // channel: val(reference meta)
 }
 
-// Returns the reference, or null when it has to be built; a cache hit is never refreshed (ADR 0004)
+// Returns the reference, or null when it has to be built; a cache hit is never refreshed
 def resolveReference(meta, reference_cache, groups_md5) {
     if (meta.path) {
         return describeExisting(meta, meta.path, 'path')
@@ -80,7 +80,7 @@ def lineagesBeside(path) {
     return lineages.exists() ? lineages : []
 }
 
-// Refuses a cache entry that holds something other than its slot says (ADR 0004)
+// Refuses a cache entry that holds something other than its slot says
 def checkCacheEntry(meta, path, recorded) {
     ['assigner', 'preset', 'gene', 'ladder'].each { field ->
         if (recorded[field] && recorded[field] != meta[field]) {

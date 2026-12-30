@@ -12,6 +12,7 @@ workflow TAXONOMIC_ASSIGNMENT {
     ch_metadata     // channel: path(metadata) or an empty list
     min_identity    // float:   identity floor for an alignment to be considered
     bitscore_margin // float: how far below the best bitscore a hit still counts
+    species_margin  // float: the wider margin whose hits must agree on a species
 
     main:
 
@@ -22,11 +23,12 @@ workflow TAXONOMIC_ASSIGNMENT {
         .filter { _row, _db, _manifest, lineages -> !lineages }
         .subscribe { row, _db, _m, _l ->
             error(
-                "The reference behind '${row.assignment}' carries no lineages.tsv, so there is nothing to build a taxonomy from. " + "A reference built by this pipeline has one; a cached or hand-supplied one from before it did needs rebuilding."
+                "The reference behind '${row.assignment}' carries no lineages.tsv, so there is nothing to build a taxonomy from. " +
+                "A reference built by this pipeline has one; a cached or hand-supplied one from before it did needs rebuilding."
             )
         }
 
-    // Cross product of a marker's samples with the plan rows serving it, joined on marker (ADR 0007)
+    // Cross product of a marker's samples with the plan rows serving it, joined on marker
     def ch_searches = ch_reads
         .map { meta, fastq -> [meta.marker, meta, fastq] }
         .combine(
@@ -56,7 +58,7 @@ workflow TAXONOMIC_ASSIGNMENT {
             [assignmentMeta(row), hits, lineages, manifest]
         }
 
-    STANDARDISE_MMSEQS2(ch_by_assignment, ch_depths, ch_metadata, min_identity, bitscore_margin)
+    STANDARDISE_MMSEQS2(ch_by_assignment, ch_depths, ch_metadata, min_identity, bitscore_margin, species_margin)
 
     //
     // EMU, which ships its databases prebuilt and reads them directly

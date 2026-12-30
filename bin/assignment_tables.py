@@ -67,7 +67,9 @@ def _write_taxonomy(path, lineages, features):
 
 
 def _write_coverage(path, counts, lineages, features, samples, depths, ladder):
-    """Share of each sample's reads reaching each rank; against reads, not assigned mass, so off-target shows."""
+    """Share of each sample's reads reaching each rank.
+    Against reads, not assigned mass, so off-target shows.
+    """
     reached = {rank: {sample: 0.0 for sample in samples} for rank in ladder}
     for feature in features:
         if feature == UNASSIGNED:
