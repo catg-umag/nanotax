@@ -1,14 +1,5 @@
 #!/usr/bin/env python3
-"""
-Merge taxa a marker cannot physically separate into one node of an NCBI taxonomy dump.
-
-The members are reparented under a synthetic node that takes over their rank, rather than
-having their sequences remapped onto it. That keeps everything below them intact — a read
-that unambiguously matches one species still resolves to that species — while making the
-common ancestor of two members the group instead of the family above it. Every assigner
-computes its own common ancestor, so doing this in the taxonomy is the one place that works
-for all of them.
-"""
+"""Merge taxa a marker cannot separate into one synthetic node of an NCBI taxonomy dump."""
 
 import argparse
 import csv
@@ -29,8 +20,7 @@ def main():
     mapping = {}
 
     if groups:
-        # Above every identifier the dump has ever used, not merely every live one: a
-        # synthetic node reusing a merged or deleted taxid would be both at once.
+        # Above every taxid the dump has ever used, live or retired
         next_taxid = max_taxid(args.taxdump, nodes) + 1
         new_nodes = {}
         new_names = []
@@ -38,8 +28,7 @@ def main():
             taxid = next_taxid
             next_taxid += 1
             apply_group(group, taxid, nodes, new_nodes, new_names)
-            # The members are recorded, not only the synthetic node: they survive as
-            # assignable taxa, so whatever reads this has to be able to fold them.
+            # Members survive as assignable taxa, so readers must be able to fold them
             mapping[str(taxid)] = {
                 "id": f"grp:{args.gene}/{args.scheme}/{group['name']}",
                 "members": [str(m) for m in group["taxon_ids"]],
@@ -51,8 +40,7 @@ def main():
     else:
         copied = set()
 
-    # Everything the taxonomy dump carries that we did not touch, above all merged.dmp and
-    # delnodes.dmp, which the consumers read alongside the two files we rewrite.
+    # Untouched files, above all merged.dmp and delnodes.dmp, which consumers read too
     for path in args.taxdump.iterdir():
         if path.is_file() and path.name not in copied:
             shutil.copy(path, args.output / path.name)
@@ -61,10 +49,7 @@ def main():
 
 
 def apply_group(group, taxid, nodes, new_nodes, new_names):
-    """
-    Insert one group: the synthetic node takes the members' rank and their common ancestor
-    as its parent, and the members become rankless children of it.
-    """
+    """Insert one group as a node at the members' rank, with the members as rankless children."""
     members = group["taxon_ids"]
 
     missing = [m for m in members if m not in nodes]
@@ -82,9 +67,7 @@ def apply_group(group, taxid, nodes, new_nodes, new_names):
         )
     rank = ranks.pop()
 
-    # Members must be siblings. Anything else would hang the group off their common
-    # ancestor and so delete every rank in between from their lineages: two genera in
-    # different families would come out as a genus sitting directly under an order.
+    # Only siblings: otherwise the ranks between them and their common ancestor would vanish from their lineages
     parents = {nodes[m]["parent"] for m in members}
     if len(parents) > 1:
         raise SystemExit(
@@ -99,22 +82,17 @@ def apply_group(group, taxid, nodes, new_nodes, new_names):
             "grouping them would make the taxonomy cyclic."
         )
 
-    # The group stands where its members stood, so it inherits the parent's division and
-    # genetic code rather than inventing them.
+    # Inherits the parent's division and genetic code
     new_nodes[taxid] = dict(nodes[parent], parent=parent, rank=rank)
     new_names.append((taxid, group["name"]))
     for member in members:
         nodes[member] = {**nodes[member], "parent": taxid, "rank": NO_RANK}
-    # Visible to any group applied after this one, which may name it as a parent
+    # Visible to later groups, which may name it as a parent
     nodes[taxid] = new_nodes[taxid]
 
 
 def max_taxid(taxdump, nodes):
-    """
-    The largest identifier the dump uses anywhere, live or not. merged.dmp and delnodes.dmp
-    keep retired identifiers meaningful, and consumers read them, so a synthetic node may
-    not land on one.
-    """
+    """The largest taxid the dump uses anywhere, including merged and deleted ones."""
     largest = max(nodes)
     for name in ("merged.dmp", "delnodes.dmp"):
         path = taxdump / name
@@ -128,10 +106,7 @@ def max_taxid(taxdump, nodes):
 
 
 def read_nodes(path):
-    """
-    Parent and rank are the only columns we reason about; the rest are carried so that a
-    synthetic node can inherit its parent's division and genetic code rather than guess.
-    """
+    """Parent and rank, plus the remaining columns so a synthetic node can inherit them."""
     nodes = {}
     with path.open() as handle:
         for line in handle:
@@ -145,9 +120,6 @@ def read_nodes(path):
 
 
 def write_nodes(source, destination, nodes, new_nodes):
-    """
-    Rewritten field by field so that every column we do not understand survives untouched.
-    """
     with source.open() as handle, destination.open("w") as out:
         for line in handle:
             fields = line.split("\t|")

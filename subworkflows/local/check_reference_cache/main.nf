@@ -1,4 +1,6 @@
-// Looks up each wanted reference: a path in the sheet first, then --reference_cache (ADR 0004)
+include { UNTAR as REFERENCE_UNTAR } from '../../../modules/nf-core/untar/main'
+
+// Looks up each wanted reference: a path in the sheet first, then --reference_cache
 workflow CHECK_REFERENCE_CACHE {
     take:
     ch_wanted       // channel: val(reference meta)
@@ -6,7 +8,14 @@ workflow CHECK_REFERENCE_CACHE {
     groups_md5      // string: md5 of the taxon group table
 
     main:
-    def ch_checked = ch_wanted
+    // A packed reference in the sheet (as remote test data must be) is unpacked before it is read
+    def ch_wanted_by_form = ch_wanted.branch { meta ->
+        packed: meta.path?.name?.endsWith('.tar.gz')
+        unpacked: true
+    }
+    REFERENCE_UNTAR(ch_wanted_by_form.packed.map { meta -> [meta, meta.path] })
+
+    def ch_checked = ch_wanted_by_form.unpacked
         .map { meta -> [meta, resolveReference(meta, reference_cache, groups_md5)] }
         .branch { _meta, existing ->
             found: existing
@@ -14,12 +23,12 @@ workflow CHECK_REFERENCE_CACHE {
         }
 
     emit:
-    found   = ch_checked.found.map { _meta, existing -> existing } // channel: [ key, meta, db, manifest, lineages ]
+    found   = ch_checked.found.map { _meta, existing -> existing }  // channel: [ key, meta, db, manifest, lineages ]
+        .mix(REFERENCE_UNTAR.out.untar.map { meta, dir -> describeExisting(meta, dir, 'path') })
     missing = ch_checked.missing.map { meta, _existing -> meta }   // channel: val(reference meta)
 }
 
-// A path in the sheet wins, then the cache, then a build. A cache hit is never refreshed (ADR 0004).
-// Returns the described reference, or null when it has to be built.
+// Returns the reference, or null when it has to be built; a cache hit is never refreshed
 def resolveReference(meta, reference_cache, groups_md5) {
     if (meta.path) {
         return describeExisting(meta, meta.path, 'path')
@@ -71,7 +80,7 @@ def lineagesBeside(path) {
     return lineages.exists() ? lineages : []
 }
 
-// Refuses a cache entry that holds something other than its slot says (ADR 0004)
+// Refuses a cache entry that holds something other than its slot says
 def checkCacheEntry(meta, path, recorded) {
     ['assigner', 'preset', 'gene', 'ladder'].each { field ->
         if (recorded[field] && recorded[field] != meta[field]) {

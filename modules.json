@@ -35,11 +35,6 @@
                         "git_sha": "867d17300172a04a28e3efe1817ca7188f7c3ee2",
                         "installed_by": ["modules"]
                     },
-                    "mmseqs/createindex": {
-                        "branch": "master",
-                        "git_sha": "c578dba977c0ce72256de346cde6731045714313",
-                        "installed_by": ["modules"]
-                    },
                     "mmseqs/createtaxdb": {
                         "branch": "master",
                         "git_sha": "c578dba977c0ce72256de346cde6731045714313",

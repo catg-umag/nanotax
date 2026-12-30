@@ -233,7 +233,7 @@
                     "type": "string",
                     "fa_icon": "far fa-check-circle",
                     "description": "Base URL or local path to location of pipeline test dataset files",
-                    "default": "https://raw.githubusercontent.com/nf-core/test-datasets/",
+                    "default": "https://raw.githubusercontent.com/dialvarezs/nanotax-test-datasets/",
                     "hidden": true
                 },
                 "trace_report_suffix": {
@@ -306,14 +306,69 @@
                     "fa_icon": "fas fa-users-cog"
                 }
             }
+        },
+        "assignment_options": {
+            "title": "Assignment options",
+            "type": "object",
+            "fa_icon": "fas fa-sitemap",
+            "description": "How MMseqs2 alignments become one taxon per read.",
+            "properties": {
+                "mmseqs2_min_identity": {
+                    "type": "number",
+                    "default": 0.85,
+                    "minimum": 0.0,
+                    "maximum": 1.0,
+                    "description": "Identity an alignment must reach to be considered.",
+                    "fa_icon": "fas fa-equals"
+                },
+                "mmseqs2_min_coverage": {
+                    "type": "number",
+                    "default": 0.7,
+                    "minimum": 0,
+                    "maximum": 1,
+                    "description": "Share of a read an MMseqs2 alignment must span to be considered.",
+                    "fa_icon": "fas fa-arrows-left-right-to-line"
+                },
+                "mmseqs2_bitscore_margin": {
+                    "type": "number",
+                    "default": 0.01,
+                    "minimum": 0.0,
+                    "maximum": 1.0,
+                    "description": "How far below a read's best bitscore a hit still enters its common ancestor. Tighter is finer; 1% is roughly what nanopore error rates make indistinguishable.",
+                    "fa_icon": "fas fa-arrows-left-right-to-line"
+                },
+                "mmseqs2_species_margin": {
+                    "type": "number",
+                    "default": 0.015,
+                    "minimum": 0.0,
+                    "maximum": 1.0,
+                    "description": "A species call also needs every hit within this margin of the best bitscore to be that species, otherwise the read stays at genus.",
+                    "fa_icon": "fas fa-arrows-left-right-to-line"
+                }
+            }
         }
     },
     "allOf": [
-        { "$ref": "#/$defs/input_output_options" },
-        { "$ref": "#/$defs/reference_options" },
-        { "$ref": "#/$defs/quality_control_options" },
-        { "$ref": "#/$defs/comparison_options" },
-        { "$ref": "#/$defs/generic_options" },
-        { "$ref": "#/$defs/institutional_config_options" }
+        {
+            "$ref": "#/$defs/input_output_options"
+        },
+        {
+            "$ref": "#/$defs/reference_options"
+        },
+        {
+            "$ref": "#/$defs/quality_control_options"
+        },
+        {
+            "$ref": "#/$defs/assignment_options"
+        },
+        {
+            "$ref": "#/$defs/comparison_options"
+        },
+        {
+            "$ref": "#/$defs/generic_options"
+        },
+        {
+            "$ref": "#/$defs/institutional_config_options"
+        }
     ]
 }

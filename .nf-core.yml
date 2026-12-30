@@ -13,6 +13,8 @@ lint:
     - .github/workflows/awsfulltest.yml
   files_unchanged:
     - .gitignore
+    # Lint renders the template with git's init.defaultBranch, which CI runners lack (master vs main)
+    - .github/PULL_REQUEST_TEMPLATE.md
     - CODE_OF_CONDUCT.md
     - assets/nf-core-nanotax_logo_light.png
     - docs/images/nf-core-nanotax_logo_light.png
@@ -34,6 +36,10 @@ lint:
         - params.min_reads
         - params.subsample_reads
         - params.max_multiqc_email_size
+        - params.mmseqs2_min_identity
+        - params.mmseqs2_min_coverage
+        - params.mmseqs2_bitscore_margin
+        - params.mmseqs2_species_margin
     - validation.help.beforeText
     - validation.help.afterText
     - validation.summary.beforeText

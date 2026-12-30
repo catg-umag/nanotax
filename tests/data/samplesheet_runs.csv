@@ -1,5 +1,0 @@
-sample,marker,run,fastq
-P1,16S-V1V9,fc1,P1.fastq.gz
-P1,16S-V1V9,fc2,P3.fastq.gz
-P2,16S-V1V9,fc1,P2.fastq.gz
-P2,16S-V1V9,fc2,P4.fastq.gz

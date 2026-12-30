@@ -289,6 +289,9 @@ def validateInput(samples, markers, metadata, plan) {
     ['min_reads', 'subsample_reads', 'dorado_qscore_filter'].findAll { params[it] < 0 }.each {
         errors << "--${it} is ${params[it]}; it cannot be negative."
     }
+    ['mmseqs2_min_identity', 'mmseqs2_min_coverage', 'mmseqs2_bitscore_margin', 'mmseqs2_species_margin'].findAll { params[it] < 0 || params[it] > 1 }.each {
+        errors << "--${it} is ${params[it]}; it is a fraction between 0 and 1."
+    }
 
     // -- Basecalling --
     def barcoded = samples.count { it.barcode }

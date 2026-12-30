@@ -16,9 +16,6 @@ process INJECT_TAXON_GROUPS {
     tuple val(meta), path('taxon_group_ids.json'), emit: group_ids
     tuple val("${task.process}"), val('python'), eval("python --version | sed 's/Python //'"), topic: versions, emit: versions_python
 
-    when:
-    task.ext.when == null || task.ext.when
-
     script:
     """
     inject_taxon_groups.py \\

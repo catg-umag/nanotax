@@ -1,17 +1,5 @@
 #!/usr/bin/env python3
-"""
-Reduce an NCBI taxonomy dump to the taxa a Reference can actually assign, plus their
-ancestors.
-
-Standardisation has to write a lineage for every Feature, with an identifier at every rank,
-and no assigner reports one: mmseqs will give the names of a lineage or the identifiers of
-one, never the two aligned. So the Reference carries its own taxonomy — which is also what
-makes an Assignment self-contained, since nothing downstream should need a taxonomy dump to
-label a Feature.
-
-The full dump is around 2.5 million nodes and 200 MB. The closure of a 16S database is tens
-of thousands, so it travels with the Reference at no real cost.
-"""
+"""Reduce an NCBI taxonomy dump to the taxa a reference can assign, plus their ancestors."""
 
 import argparse
 import csv
@@ -25,8 +13,7 @@ def main():
     merged = read_merged(args.taxdump / "merged.dmp")
     assigned = read_assigned(args.mapping, parents, merged)
     keep = closure(assigned, parents)
-    # A retired identifier is carried as a rankless child of what it became, so a lineage
-    # exists for it either way and walking up from it lands on the replacement's ranks.
+    # A retired taxid becomes a rankless child of its replacement, so it still has a lineage
     retired = {old: new for old, new in merged.items() if new in keep}
     names = read_names(args.taxdump / "names.dmp", keep)
 
@@ -34,13 +21,14 @@ def main():
         writer = csv.writer(handle, delimiter="\t", lineterminator="\n")
         writer.writerow(["taxon_id", "parent_id", "rank", "taxon"])
         for taxid in sorted(keep):
-            writer.writerow(
-                [taxid, parents[taxid], ranks[taxid], names.get(taxid, f"taxon {taxid}")]
-            )
+            writer.writerow([taxid, parents[taxid], ranks[taxid], names.get(taxid, f"taxon {taxid}")])
         for old, new in sorted(retired.items()):
             writer.writerow([old, new, "no rank", names.get(new, f"taxon {new}")])
 
-    print(f"{len(keep)} taxa reachable from {len(assigned)} the reference assigns, plus {len(retired)} retired identifiers")
+    print(
+        f"{len(keep)} taxa reachable from {len(assigned)} the reference assigns,"
+        " plus {len(retired)} retired identifiers"
+    )
 
 
 def closure(taxids, parents):
@@ -58,7 +46,7 @@ def closure(taxids, parents):
 
 
 def read_merged(path):
-    """Retired identifiers and what they became. Consumers follow these, so we must too."""
+    """Retired taxids and what they became."""
     if not path.exists():
         return {}
     merged = {}
@@ -71,11 +59,7 @@ def read_merged(path):
 
 
 def read_assigned(mapping, parents, merged):
-    """
-    The accession-to-taxon mapping the reference was built from, following merges: a taxon
-    retired since the mapping was written is reported by the assigner under its new
-    identifier, and a lineage has to exist for that one.
-    """
+    """Taxa of the reference mapping, following merges: assigners report a retired taxon under its new id."""
     assigned, unknown = set(), 0
     with mapping.open() as handle:
         for line in handle:
@@ -104,7 +88,7 @@ def read_nodes(path):
 
 
 def read_names(path, keep):
-    """Scientific names only; a taxon carries several names and just one of them is it."""
+    """Scientific names only."""
     names = {}
     with path.open() as handle:
         for line in handle:

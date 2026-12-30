@@ -1,42 +1,106 @@
-include { EMU_ABUNDANCE     } from '../../../modules/nf-core/emu/abundance/main'
-include { MMSEQS_EASYSEARCH } from '../../../modules/nf-core/mmseqs/easysearch/main'
-include { MMSEQS_SUMMARISE  } from '../../../modules/local/mmseqs_summarise/main'
+include { EMU_ABUNDANCE       } from '../../../modules/nf-core/emu/abundance/main'
+include { MMSEQS_EASYSEARCH   } from '../../../modules/nf-core/mmseqs/easysearch/main'
+
+include { STANDARDISE_EMU     } from '../../../modules/local/standardise_emu/main'
+include { STANDARDISE_MMSEQS2 } from '../../../modules/local/standardise_mmseqs2/main'
 
 workflow TAXONOMIC_ASSIGNMENT {
     take:
-    ch_reads // channel: [ val(meta), path(fastq) ]
-    ch_emu_db
-    ch_mmseqs2_db
-    val_skip_emu
-    val_skip_mmseqs2
-    val_min_alignment_length
-    val_min_identity
+    ch_reads        // channel: [ val(meta), path(fastq) ]
+    ch_references   // channel: [ val(row), path(db), path(manifest), path(lineages) ]
+    ch_depths       // channel: path(depth.tsv)
+    ch_metadata     // channel: path(metadata) or an empty list
+    min_identity    // float:   identity floor for an alignment to be considered
+    bitscore_margin // float: how far below the best bitscore a hit still counts
+    species_margin  // float: the wider margin whose hits must agree on a species
 
     main:
-    /*
-     * EMU
-     */
-    if (!val_skip_emu) {
-        EMU_ABUNDANCE(ch_reads, ch_emu_db.map { _meta, file -> file })
-    }
 
-    /*
-     * MMseqs2
-     */
-    if (!val_skip_mmseqs2) {
-        MMSEQS_EASYSEARCH(ch_reads, ch_mmseqs2_db)
+    def ch_mmseqs = ch_references.filter { row, _db, _manifest, _lineages -> row.assigner == 'mmseqs2' }
 
-        MMSEQS_SUMMARISE(MMSEQS_EASYSEARCH.out.tsv, val_min_identity, val_min_alignment_length)
-    }
+    // MMseqs2 output has no lineage, so the reference must; fail here rather than in the task
+    ch_mmseqs
+        .filter { _row, _db, _manifest, lineages -> !lineages }
+        .subscribe { row, _db, _m, _l ->
+            error(
+                "The reference behind '${row.assignment}' carries no lineages.tsv, so there is nothing to build a taxonomy from. " +
+                "A reference built by this pipeline has one; a cached or hand-supplied one from before it did needs rebuilding."
+            )
+        }
 
-    // // Taxonomic assignment
-    // MMSEQS_EASYSEARCH(ch_input_tax,MMSEQS_CREATE16SDB.out.path_db)
-    // ch_versions = ch_versions.mix(MMSEQS_EASYSEARCH.out.versions.first())
+    // Cross product of a marker's samples with the plan rows serving it, joined on marker
+    def ch_searches = ch_reads
+        .map { meta, fastq -> [meta.marker, meta, fastq] }
+        .combine(
+            ch_mmseqs.map { row, db, manifest, lineages -> [row.marker, row, db, manifest, lineages] },
+            by: 0
+        )
+        .multiMap { _marker, meta, fastq, row, db, _manifest, _lineages ->
+            def assigned = meta + [
+                id: "${meta.id}__${row.assignment}".toString(),
+                assignment: row.assignment,
+                assigner: row.assigner,
+            ]
+            reads: [assigned, fastq]
+            db: [assigned, db]
+        }
 
-    // ch_mmseqs_output = MMSEQS_EASYSEARCH.out.tsv//.map{meta,tsv -> tsv}.collect()
-    // //ch_first_group = MMSEQS_EASYSEARCH.out.tsv.map{meta,tsv -> meta}.first()
-    // ch_groups_info = MMSEQS_EASYSEARCH.out.tsv.map{meta,tsv -> "${meta.id}:${meta.group}"}.collect()
-    // ch_samples = ch_samplesheet.map{meta,path-> "${meta.id}"}.collect()
-    // SUMMARY_MMSEQS(ch_mmseqs_output,ch_samples)
-    // MERGE_AND_GROUP_SAMPLES(SUMMARY_MMSEQS.out.summary_csv.collect())//, SUMMARY_MMSEQS.out.abundance_picrust.collect())
+    MMSEQS_EASYSEARCH(ch_searches.reads, ch_searches.db)
+
+    // Sorted so -resume survives; keyed by marker too, as one plan row expands to every marker of its gene
+    def ch_by_assignment = MMSEQS_EASYSEARCH.out.tsv
+        .map { meta, tsv -> [[meta.marker, meta.assignment], tsv] }
+        .groupTuple(sort: true)
+        .join(
+            ch_mmseqs.map { row, _db, manifest, lineages -> [[row.marker, row.assignment], row, manifest, lineages] }
+        )
+        .map { _key, hits, row, manifest, lineages ->
+            [assignmentMeta(row), hits, lineages, manifest]
+        }
+
+    STANDARDISE_MMSEQS2(ch_by_assignment, ch_depths, ch_metadata, min_identity, bitscore_margin, species_margin)
+
+    //
+    // EMU, which ships its databases prebuilt and reads them directly
+    //
+    def ch_emu = ch_references.filter { row, _db, _manifest, _lineages -> row.assigner == 'emu' }
+
+    def ch_emu_searches = ch_reads
+        .map { meta, fastq -> [meta.marker, meta, fastq] }
+        .combine(ch_emu.map { row, db, _manifest, _lineages -> [row.marker, row, db] }, by: 0)
+        .multiMap { _marker, meta, fastq, row, db ->
+            def assigned = meta + [
+                id: "${meta.id}__${row.assignment}".toString(),
+                assignment: row.assignment,
+                assigner: row.assigner,
+            ]
+            reads: [assigned, fastq]
+            db: db
+        }
+
+    EMU_ABUNDANCE(ch_emu_searches.reads, ch_emu_searches.db)
+
+    def ch_emu_by_assignment = EMU_ABUNDANCE.out.report
+        .map { meta, report -> [[meta.marker, meta.assignment], report] }
+        .groupTuple(sort: true)
+        .join(ch_emu.map { row, db, manifest, _lineages -> [[row.marker, row.assignment], row, manifest, db] })
+        .map { _key, reports, row, manifest, db -> [assignmentMeta(row), reports, manifest, db] }
+
+    STANDARDISE_EMU(ch_emu_by_assignment, ch_depths, ch_metadata)
+
+    emit:
+    assignments = STANDARDISE_MMSEQS2.out.assignment.mix(STANDARDISE_EMU.out.assignment)
+}
+
+// Ladder and scheme come from the reference: they belong to the taxonomy, not the tool
+def assignmentMeta(row) {
+    return [
+        id: row.assignment,
+        assignment: row.assignment,
+        assigner: row.assigner,
+        marker: row.marker,
+        gene: row.gene,
+        scheme: row.reference.scheme,
+        ladder: row.ladder,
+    ]
 }

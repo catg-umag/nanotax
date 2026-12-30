@@ -14,9 +14,6 @@ process EXTRACT_LINEAGES {
     tuple val(meta), path('lineages.tsv'), emit: lineages
     tuple val("${task.process}"), val('python'), eval("python --version | sed 's/Python //'"), topic: versions, emit: versions_python
 
-    when:
-    task.ext.when == null || task.ext.when
-
     script:
     """
     extract_lineages.py \\
